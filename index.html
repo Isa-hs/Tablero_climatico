@@ -3,119 +3,217 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dashboard ambiental</title>
+<title>Tablero climático</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
+  :root { --card: rgba(10,32,24,.62); --line: rgba(255,255,255,.14); --text: #f1f7f3; --muted: rgba(241,247,243,.7); }
   * { box-sizing: border-box; margin: 0; }
   body {
-    font-family: "Segoe UI", system-ui, sans-serif; color: #12372a; min-height: 100vh;
-    background: linear-gradient(180deg, #8fd3f4 0%, #d8f3dc 55%, #b7e4c7 100%);
-    overflow-x: hidden;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--text); min-height: 100vh;
+    /* Foto de fondo: guarda tu imagen como fondo.jpg junto a este archivo */
+    background: linear-gradient(180deg, rgba(5,25,18,.5), rgba(5,25,18,.85)), url("fondo.jpg") center / cover fixed no-repeat, #0b2b20;
   }
-  /* Paisaje: colinas con capas */
-  .hills { position: fixed; left: 0; right: 0; bottom: 0; height: 40vh; z-index: 0; pointer-events: none; }
-  .hills div { position: absolute; bottom: 0; width: 160%; border-radius: 50% 50% 0 0; animation: sway 18s ease-in-out infinite alternate; }
-  .h1 { height: 90%; left: -30%; background: #95d5b2; }
-  .h2 { height: 65%; left: -10%; background: #52b788; animation-duration: 24s !important; }
-  .h3 { height: 40%; left: -40%; background: #2d6a4f; animation-duration: 30s !important; }
-  @keyframes sway { to { transform: translateX(6%); } }
-  /* Iconos flotantes */
-  .float { position: fixed; font-size: 2rem; z-index: 0; opacity: .8; animation: bob 7s ease-in-out infinite; pointer-events: none; }
-  @keyframes bob { 50% { transform: translateY(-22px) rotate(8deg); } }
-  main { position: relative; z-index: 1; max-width: 1000px; margin: 0 auto; padding: 28px 18px 60px; }
-  h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); }
-  .sub { margin: 6px 0 18px; opacity: .8; }
-  .glass { background: rgba(255,255,255,.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255,255,255,.7); border-radius: 20px; box-shadow: 0 8px 30px rgba(20,80,50,.15); }
-  #map { height: 300px; border-radius: 20px; z-index: 1; }
-  .mapbox { padding: 8px; margin-bottom: 18px; }
-  .place { margin: 0 0 14px; font-weight: 600; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
-  .card { padding: 18px; transition: transform .2s; }
-  .card:hover { transform: translateY(-4px); }
-  .icon { font-size: 1.8rem; }
-  .label { font-size: .85rem; opacity: .75; margin-top: 4px; }
-  .value { font-size: 2rem; font-weight: 700; margin-top: 2px; }
-  .note { font-size: .85rem; margin-top: 2px; }
-  footer { margin-top: 22px; font-size: .8rem; opacity: .75; }
+  main { max-width: 1120px; margin: 0 auto; padding: 40px 20px 56px; }
+  .eyebrow { letter-spacing: .18em; text-transform: uppercase; font-size: .75rem; color: #95d5b2; font-weight: 600; }
+  h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 700; margin: 6px 0 8px; letter-spacing: -.02em; }
+  .sub { color: var(--muted); max-width: 620px; line-height: 1.5; margin-bottom: 24px; }
+  .panel { background: var(--card); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+  .mapwrap { padding: 6px; margin-bottom: 16px; }
+  #map { height: 320px; border-radius: 14px; z-index: 1; }
+  .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 18px; margin-bottom: 18px; }
+  .place { font-weight: 600; }
+  .ranges { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ranges button { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 999px;
+    padding: 6px 14px; font-size: .85rem; cursor: pointer; transition: background .2s; }
+  .ranges button:hover { background: rgba(255,255,255,.12); }
+  .ranges button.active { background: #95d5b2; color: #0b2b20; border-color: #95d5b2; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .card { padding: 20px; border-top: 3px solid var(--c); }
+  .name { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .value { margin: 6px 0 12px; }
+  .num { font-size: 2.4rem; font-weight: 700; }
+  .unit { font-size: 1rem; color: var(--muted); margin-left: 6px; }
+  .chart { position: relative; height: 170px; }
+  .note { font-size: .78rem; color: var(--muted); margin-top: 10px; min-height: 1em; }
+  footer { margin-top: 24px; font-size: .78rem; color: var(--muted); line-height: 1.6; }
 </style>
 </head>
 <body>
-<div class="hills"><div class="h1"></div><div class="h2"></div><div class="h3"></div></div>
-<span class="float" style="left:6%;top:18%">🌱</span>
-<span class="float" style="left:88%;top:12%;animation-delay:1s">☀️</span>
-<span class="float" style="left:78%;top:55%;animation-delay:2s">💧</span>
-<span class="float" style="left:12%;top:60%;animation-delay:3s">⚡</span>
-<span class="float" style="left:45%;top:8%;animation-delay:4s">🍃</span>
-
 <main>
-  <h1>🌍 Dashboard ambiental</h1>
-  <p class="sub">Haz clic en cualquier punto del mapa para ver el clima y el aire en ese lugar.</p>
+  <div class="eyebrow">Datos ambientales abiertos</div>
+  <h1>Tablero climático</h1>
+  <p class="sub">Haz clic en cualquier punto del mapa para ver las condiciones actuales y su historial de hasta un año.</p>
 
-  <div class="glass mapbox"><div id="map"></div></div>
-  <p class="place glass" style="padding:12px 16px" id="place">Cargando…</p>
+  <div class="panel mapwrap"><div id="map"></div></div>
 
-  <div class="grid">
-    <div class="glass card"><div class="icon">🌡️</div><div class="label">Temperatura</div><div class="value" id="temp">–</div></div>
-    <div class="glass card"><div class="icon">💧</div><div class="label">Humedad relativa</div><div class="value" id="hum">–</div></div>
-    <div class="glass card"><div class="icon">🌧️</div><div class="label">Precipitación</div><div class="value" id="rain">–</div></div>
-    <div class="glass card"><div class="icon">💨</div><div class="label">Velocidad del viento</div><div class="value" id="wind">–</div></div>
-    <div class="glass card"><div class="icon">☁️</div><div class="label">Nubosidad</div><div class="value" id="cloud">–</div></div>
-    <div class="glass card"><div class="icon">🫁</div><div class="label">Calidad del aire (AQI)</div><div class="value" id="aqi">–</div><div class="note" id="aqiText"></div></div>
+  <div class="panel bar">
+    <div class="place" id="place">Cargando…</div>
+    <div class="ranges" id="ranges">
+      <button data-d="7">7 días</button>
+      <button data-d="30">30 días</button>
+      <button data-d="90" class="active">3 meses</button>
+      <button data-d="180">6 meses</button>
+      <button data-d="365">1 año</button>
+    </div>
   </div>
 
-  <footer>Datos: Open-Meteo (clima y calidad del aire) · Mapa: OpenStreetMap. Fuentes abiertas, sin claves.</footer>
+  <div class="grid" id="grid"></div>
+
+  <footer>
+    Fuentes abiertas: Open-Meteo (clima actual, histórico ERA5 y calidad del aire CAMS) y OpenStreetMap (mapa).
+    Histórico: promedio diario (precipitación: total diario). El histórico del clima tiene unos días de retraso.
+  </footer>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
-  // Punto inicial: cambia estas coordenadas si quieres empezar en otro lugar
+  // Punto inicial del mapa (cámbialo si quieres empezar en otro lugar)
   var START = [3.54, -76.30];
 
-  var map = L.map("map").setView(START, 6);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 18, attribution: "© OpenStreetMap"
-  }).addTo(map);
-  var marker = L.marker(START).addTo(map);
+  var VARS = [
+    { k: "temp",  name: "Temperatura",          unit: "°C",   color: "#ff8a5c", type: "line" },
+    { k: "hum",   name: "Humedad relativa",     unit: "%",    color: "#4cc9f0", type: "line" },
+    { k: "rain",  name: "Precipitación",        unit: "mm",   color: "#4895ef", type: "bar"  },
+    { k: "wind",  name: "Velocidad del viento", unit: "km/h", color: "#80ed99", type: "line" },
+    { k: "cloud", name: "Nubosidad",            unit: "%",    color: "#cbd5e1", type: "line" },
+    { k: "aqi",   name: "Calidad del aire (AQI)", unit: "",   color: "#ffd166", type: "line" }
+  ];
+  var API_W = "https://api.open-meteo.com/v1/forecast";
+  var API_H = "https://archive-api.open-meteo.com/v1/archive";
+  var API_A = "https://air-quality-api.open-meteo.com/v1/air-quality";
 
+  var charts = {}, hist = {}, range = 90, req = 0;
   function $(id) { return document.getElementById(id); }
+  function iso(d) { return d.toISOString().slice(0, 10); }
+  function fmt(d) { return new Date(d + "T00:00:00").toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" }); }
+  function ok(r) { if (!r.ok) throw new Error("http"); return r.json(); }
+  function sum(a, b) { return a + b; }
+  function r1(n) { return Math.round(n * 10) / 10; }
 
-  function aqiInfo(v) {
-    if (v == null) return "Sin datos";
-    if (v <= 50) return "Buena 🟢";
-    if (v <= 100) return "Moderada 🟡";
-    if (v <= 150) return "Dañina para sensibles 🟠";
-    if (v <= 200) return "Dañina 🔴";
-    return "Muy dañina 🟣";
+  // Tarjetas
+  $("grid").innerHTML = VARS.map(function (v) {
+    return '<div class="panel card" style="--c:' + v.color + '">' +
+      '<div class="name">' + v.name + '</div>' +
+      '<div class="value"><span class="num" id="v-' + v.k + '">–</span><span class="unit">' + v.unit + '</span></div>' +
+      '<div class="chart"><canvas id="c-' + v.k + '"></canvas></div>' +
+      '<div class="note" id="n-' + v.k + '"></div></div>';
+  }).join("");
+
+  Chart.defaults.color = "rgba(241,247,243,.7)";
+  VARS.forEach(function (v) {
+    charts[v.k] = new Chart($("c-" + v.k), {
+      type: v.type,
+      data: { labels: [], datasets: [{ data: [], borderColor: v.color,
+        backgroundColor: v.type === "bar" ? v.color : v.color + "33", fill: v.type === "line",
+        borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: .3, spanGaps: true,
+        barPercentage: 1, categoryPercentage: 1 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: { legend: { display: false },
+          tooltip: { callbacks: { label: function (c) { return c.parsed.y + " " + v.unit; } } } },
+        scales: { x: { ticks: { maxTicksLimit: 5, maxRotation: 0 }, grid: { display: false } },
+                  y: { grid: { color: "rgba(255,255,255,.08)" }, beginAtZero: v.k === "rain" } }
+      }
+    });
+  });
+
+  function aqiText(v) {
+    if (v == null) return "";
+    if (v <= 50) return "Buena";
+    if (v <= 100) return "Moderada";
+    if (v <= 150) return "Dañina para grupos sensibles";
+    if (v <= 200) return "Dañina";
+    return "Muy dañina";
+  }
+
+  // Dibuja las gráficas según el rango elegido
+  function render() {
+    VARS.forEach(function (v) {
+      var s = hist[v.k], ch = charts[v.k];
+      if (!s || !s.dates.length) {
+        ch.data.labels = []; ch.data.datasets[0].data = []; ch.update();
+        $("n-" + v.k).textContent = "Sin datos históricos para este punto";
+        return;
+      }
+      var d = s.dates.slice(-range), x = s.values.slice(-range);
+      ch.data.labels = d.map(fmt);
+      ch.data.datasets[0].data = x;
+      ch.update();
+      var n = x.filter(function (a) { return a != null; });
+      if (!n.length) { $("n-" + v.k).textContent = ""; return; }
+      var min = Math.min.apply(null, n), max = Math.max.apply(null, n), tot = n.reduce(sum, 0);
+      $("n-" + v.k).textContent = "Mín " + r1(min) + " · Máx " + r1(max) + " · " +
+        (v.k === "rain" ? "Total " + r1(tot) : "Prom " + r1(tot / n.length)) + " " + v.unit;
+    });
   }
 
   async function load(lat, lon) {
-    $("place").textContent = "Consultando… (" + lat.toFixed(2) + ", " + lon.toFixed(2) + ")";
-    try {
-      var w = await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
-        "&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,cloud_cover&timezone=auto");
-      var wd = (await w.json()).current;
-      $("temp").textContent = wd.temperature_2m + " °C";
-      $("hum").textContent = wd.relative_humidity_2m + " %";
-      $("rain").textContent = wd.precipitation + " mm";
-      $("wind").textContent = wd.wind_speed_10m + " km/h";
-      $("cloud").textContent = wd.cloud_cover + " %";
+    var my = ++req;
+    $("place").textContent = "Consultando…";
+    var end = new Date(); end.setDate(end.getDate() - 5);
+    var start = new Date(end); start.setDate(start.getDate() - 364);
+    var q = "?latitude=" + lat + "&longitude=" + lon + "&timezone=auto";
 
-      var a = await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + lat + "&longitude=" + lon +
-        "&current=us_aqi,pm2_5&timezone=auto");
-      var ad = (await a.json()).current;
-      $("aqi").textContent = ad && ad.us_aqi != null ? ad.us_aqi : "–";
-      $("aqiText").textContent = aqiInfo(ad ? ad.us_aqi : null);
+    var res = await Promise.allSettled([
+      fetch(API_W + q + "&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,cloud_cover").then(ok),
+      fetch(API_A + q + "&current=us_aqi").then(ok),
+      fetch(API_H + q + "&start_date=" + iso(start) + "&end_date=" + iso(end) +
+        "&daily=temperature_2m_mean,relative_humidity_2m_mean,precipitation_sum,wind_speed_10m_mean,cloud_cover_mean").then(ok),
+      fetch(API_A + q + "&start_date=" + iso(start) + "&end_date=" + iso(new Date()) + "&hourly=us_aqi").then(ok)
+    ]);
+    if (my !== req) return;
 
-      $("place").textContent = "📍 Lat " + lat.toFixed(2) + ", Lon " + lon.toFixed(2) + " · actualizado " + new Date().toLocaleTimeString("es");
-    } catch (e) {
-      $("place").textContent = "No se pudieron cargar los datos. Revisa tu conexión e inténtalo de nuevo.";
+    // Datos actuales
+    var c = res[0].status === "fulfilled" ? res[0].value.current : null;
+    $("v-temp").textContent  = c ? c.temperature_2m : "–";
+    $("v-hum").textContent   = c ? c.relative_humidity_2m : "–";
+    $("v-rain").textContent  = c ? c.precipitation : "–";
+    $("v-wind").textContent  = c ? c.wind_speed_10m : "–";
+    $("v-cloud").textContent = c ? c.cloud_cover : "–";
+    var a = res[1].status === "fulfilled" ? res[1].value.current : null;
+    $("v-aqi").textContent = a && a.us_aqi != null ? a.us_aqi + " · " + aqiText(a.us_aqi) : "–";
+
+    // Histórico del clima
+    hist = {};
+    if (res[2].status === "fulfilled" && res[2].value.daily) {
+      var dd = res[2].value.daily;
+      hist.temp  = { dates: dd.time, values: dd.temperature_2m_mean };
+      hist.hum   = { dates: dd.time, values: dd.relative_humidity_2m_mean };
+      hist.rain  = { dates: dd.time, values: dd.precipitation_sum };
+      hist.wind  = { dates: dd.time, values: dd.wind_speed_10m_mean };
+      hist.cloud = { dates: dd.time, values: dd.cloud_cover_mean };
     }
+    // Histórico del aire: se promedia por día
+    if (res[3].status === "fulfilled" && res[3].value.hourly) {
+      var h = res[3].value.hourly, m = {};
+      h.time.forEach(function (t, i) {
+        if (h.us_aqi[i] != null) { var d = t.slice(0, 10); (m[d] = m[d] || []).push(h.us_aqi[i]); }
+      });
+      var ds = Object.keys(m).sort();
+      hist.aqi = { dates: ds, values: ds.map(function (d) { return Math.round(m[d].reduce(sum, 0) / m[d].length); }) };
+    }
+    render();
+
+    $("place").textContent = "Lat " + lat.toFixed(2) + " · Lon " + lon.toFixed(2) +
+      " · actualizado " + new Date().toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
+    if (!c) $("place").textContent = "No se pudieron cargar los datos. Revisa tu conexión e inténtalo de nuevo.";
   }
 
-  map.on("click", function (e) {
-    marker.setLatLng(e.latlng);
-    load(e.latlng.lat, e.latlng.lng);
+  // Mapa
+  var map = L.map("map").setView(START, 6);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(map);
+  var marker = L.marker(START).addTo(map);
+  map.on("click", function (e) { marker.setLatLng(e.latlng); load(e.latlng.lat, e.latlng.lng); });
+
+  // Botones de rango
+  $("ranges").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    range = +b.dataset.d;
+    Array.prototype.forEach.call($("ranges").children, function (x) { x.classList.toggle("active", x === b); });
+    render();
   });
 
   load(START[0], START[1]);
